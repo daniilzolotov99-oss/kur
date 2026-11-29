@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.util.Collections;
 import java.util.List;
@@ -14,10 +15,19 @@ import java.util.Objects;
 public final class Journal {
     private final Path file;
     private final Clock clock;
+    private final long maximumBytes;
 
-    public Journal(Path file, Clock clock) {
+    public Journal(Path file, Clock clock, long maximumBytes) {
         this.file = Objects.requireNonNull(file);
         this.clock = Objects.requireNonNull(clock);
+        if (maximumBytes < 1) {
+            throw new IllegalArgumentException("Rotation threshold must be positive.");
+        }
+        this.maximumBytes = maximumBytes;
+    }
+
+    public Journal(Path file, Clock clock) {
+        this(file, clock, 1024 * 1024);
     }
 
     public void add(String text) throws IOException {
@@ -27,7 +37,16 @@ public final class Journal {
         }
         String entry = "[" + clock.instant() + "] " + text + System.lineSeparator();
         byte[] bytes = entry.getBytes(StandardCharsets.UTF_8);
+        rotateBeforeAppend(bytes.length);
         Files.write(file, bytes, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+    }
+
+    private void rotateBeforeAppend(int incomingBytes) throws IOException {
+        if (Files.exists(file) && Files.size(file) > 0
+                && Files.size(file) + incomingBytes > maximumBytes) {
+            Path archive = file.resolveSibling(file.getFileName() + ".1");
+            Files.move(file, archive, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     public List<String> list() throws IOException {
