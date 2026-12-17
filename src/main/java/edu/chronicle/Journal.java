@@ -35,6 +35,6 @@ public final class Journal {
             return Collections.emptyList();
         }
         List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
-        return Collections.unmodifiableList(lines.subList(Math.min(1, lines.size()), lines.size()));
+        return Collections.unmodifiableList(lines);
     }
 }
