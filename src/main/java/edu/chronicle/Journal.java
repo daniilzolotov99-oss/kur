@@ -7,6 +7,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.StandardCopyOption;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -55,5 +60,26 @@ public final class Journal {
         }
         List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
         return Collections.unmodifiableList(lines);
+    }
+
+    public List<String> search(LocalDate date) throws IOException {
+        Objects.requireNonNull(date);
+        List<String> matches = new ArrayList<>();
+        for (String line : list()) {
+            int end = line.indexOf("] ");
+            if (!line.startsWith("[") || end < 2) {
+                throw new IOException("Malformed journal entry.");
+            }
+            try {
+                LocalDate entryDate = Instant.parse(line.substring(1, end))
+                        .atZone(ZoneOffset.UTC).toLocalDate();
+                if (entryDate.equals(date)) {
+                    matches.add(line);
+                }
+            } catch (DateTimeParseException e) {
+                throw new IOException("Invalid timestamp in journal entry.", e);
+            }
+        }
+        return Collections.unmodifiableList(matches);
     }
 }
